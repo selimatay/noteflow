@@ -1,0 +1,916 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-status-bar-style" content="default"/>
+  <meta name="apple-mobile-web-app-title" content="Noteflow"/>
+  <meta name="theme-color" content="#4f6ef7"/>
+  <link rel="manifest" href="manifest.json"/>
+  <title>Noteflow</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Lora:wght@400;600;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --bg:#f5f6fa; --surface:#ffffff; --surface2:#eef0f8; --border:#e0e3f0;
+      --text:#1a1c2e; --muted:#8890b0; --accent:#4f6ef7; --accent-soft:#eef1fe;
+      --green:#22c997; --orange:#f59e0b; --red:#f04e6a; --purple:#9b6ef7;
+      --radius:16px; --nav-h:60px; --tab-h:68px; --safe-bottom:env(safe-area-inset-bottom,0px);
+    }
+    .dark {
+      --bg:#10121e; --surface:#181c2e; --surface2:#1e2238; --border:#272c44;
+      --text:#e8eaf6; --muted:#6872a0; --accent-soft:#1e2550;
+    }
+    *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+    html,body{height:100%;font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);overflow:hidden;}
+    #app{display:flex;flex-direction:column;height:100%;height:100dvh;}
+
+    /* ── AUTH SCREEN ── */
+    #auth-screen{position:fixed;inset:0;background:var(--bg);z-index:999;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px;text-align:center;}
+    .auth-logo{font-size:64px;margin-bottom:16px;}
+    .auth-title{font-family:'Lora',serif;font-size:32px;font-weight:700;color:var(--accent);margin-bottom:8px;}
+    .auth-sub{font-size:15px;color:var(--muted);margin-bottom:48px;line-height:1.6;}
+    .google-btn{display:flex;align-items:center;gap:12px;background:var(--surface);border:2px solid var(--border);border-radius:14px;padding:14px 28px;font-size:16px;font-weight:600;font-family:inherit;color:var(--text);cursor:pointer;transition:all 0.2s;box-shadow:0 2px 12px rgba(0,0,0,0.06);}
+    .google-btn:active{transform:scale(0.97);}
+    .google-btn svg{width:22px;height:22px;flex-shrink:0;}
+    .auth-note{font-size:12px;color:var(--muted);margin-top:20px;line-height:1.5;}
+
+    /* ── TOP BAR ── */
+    .topbar{background:var(--surface);border-bottom:1px solid var(--border);padding:0 20px;padding-top:env(safe-area-inset-top,0);height:calc(var(--nav-h) + env(safe-area-inset-top,0));display:flex;align-items:center;gap:10px;flex-shrink:0;z-index:50;}
+    .topbar-logo{font-family:'Lora',serif;font-size:20px;font-weight:700;color:var(--accent);}
+    .topbar-title{font-size:17px;font-weight:600;flex:1;}
+    .icon-btn{background:none;border:none;cursor:pointer;padding:8px;border-radius:10px;color:var(--muted);font-size:18px;transition:background 0.15s;display:flex;align-items:center;}
+    .icon-btn:active{background:var(--surface2);}
+
+    /* ── USER AVATAR ── */
+    .avatar{width:32px;height:32px;border-radius:50%;object-fit:cover;border:2px solid var(--border);cursor:pointer;}
+    .avatar-placeholder{width:32px;height:32px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center;color:#fff;font-size:13px;font-weight:700;cursor:pointer;flex-shrink:0;}
+
+    /* ── SYNC INDICATOR ── */
+    .sync-dot{width:7px;height:7px;border-radius:50%;background:var(--green);flex-shrink:0;}
+    .sync-dot.syncing{background:var(--orange);animation:pulse 1s infinite;}
+    .sync-dot.offline{background:var(--red);}
+    @keyframes pulse{0%,100%{opacity:1;}50%{opacity:0.4;}}
+
+    /* ── MAIN ── */
+    .main{flex:1;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;padding-bottom:calc(var(--tab-h) + var(--safe-bottom) + 16px);}
+    .page{display:none;animation:fadeUp 0.2s ease;}
+    .page.active{display:block;}
+    @keyframes fadeUp{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:none;}}
+    .padded{padding:20px 16px;}
+
+    /* ── TAB BAR ── */
+    .tabbar{background:var(--surface);border-top:1px solid var(--border);display:flex;padding-bottom:var(--safe-bottom);height:calc(var(--tab-h) + var(--safe-bottom));flex-shrink:0;}
+    .tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:none;background:none;cursor:pointer;color:var(--muted);padding:8px 4px;transition:color 0.15s;font-family:inherit;}
+    .tab.active{color:var(--accent);}
+    .tab-icon{font-size:22px;line-height:1;}
+    .tab-label{font-size:10px;font-weight:500;}
+
+    /* ── CARDS ── */
+    .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:12px;}
+    .card-sm{padding:12px 14px;}
+
+    /* ── STATS ── */
+    .stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px;}
+    .stat-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px;}
+    .stat-icon{font-size:22px;margin-bottom:8px;}
+    .stat-val{font-size:30px;font-weight:700;line-height:1;margin-bottom:4px;}
+    .stat-label{font-size:12px;color:var(--muted);font-weight:500;}
+
+    /* ── TYPOGRAPHY ── */
+    .section-title{font-size:13px;font-weight:600;color:var(--muted);letter-spacing:0.8px;text-transform:uppercase;margin-bottom:10px;}
+    h2.page-title{font-family:'Lora',serif;font-size:26px;font-weight:700;margin-bottom:4px;}
+    .page-sub{font-size:13px;color:var(--muted);margin-bottom:20px;}
+
+    /* ── BUTTONS ── */
+    .btn{font-family:'DM Sans',sans-serif;border:none;border-radius:12px;padding:11px 20px;font-size:14px;font-weight:600;cursor:pointer;transition:opacity 0.15s,transform 0.1s;display:inline-flex;align-items:center;gap:6px;}
+    .btn:active{transform:scale(0.97);}
+    .btn-primary{background:var(--accent);color:#fff;}
+    .btn-ghost{background:var(--surface2);color:var(--text);border:1px solid var(--border);}
+    .btn-danger{background:#fee2e2;color:var(--red);}
+    .btn-sm{padding:7px 14px;font-size:12px;border-radius:9px;}
+    .btn-full{width:100%;justify-content:center;}
+    .btn:disabled{opacity:0.5;pointer-events:none;}
+
+    /* ── FAB ── */
+    .fab{position:fixed;right:20px;bottom:calc(var(--tab-h) + var(--safe-bottom) + 16px);width:56px;height:56px;border-radius:18px;background:var(--accent);color:#fff;font-size:26px;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 20px rgba(79,110,247,0.4);z-index:40;transition:transform 0.15s;}
+    .fab:active{transform:scale(0.93);}
+
+    /* ── INPUTS ── */
+    .input{font-family:'DM Sans',sans-serif;background:var(--surface2);border:1.5px solid var(--border);border-radius:12px;padding:12px 14px;color:var(--text);font-size:15px;width:100%;outline:none;transition:border-color 0.15s;}
+    .input:focus{border-color:var(--accent);}
+    textarea.input{resize:vertical;min-height:100px;line-height:1.6;}
+    select.input{appearance:none;-webkit-appearance:none;cursor:pointer;}
+    .input-label{font-size:12px;font-weight:600;color:var(--muted);margin-bottom:6px;letter-spacing:0.5px;text-transform:uppercase;display:block;}
+
+    /* ── TAGS ── */
+    .tag-chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;}
+    .tag-chip{border:none;border-radius:20px;padding:5px 13px;font-size:12px;font-weight:500;cursor:pointer;font-family:inherit;transition:all 0.15s;background:var(--surface2);color:var(--muted);}
+    .tag-chip.active{background:var(--accent);color:#fff;}
+    .tag-pill{background:var(--accent-soft);color:var(--accent);border-radius:20px;padding:2px 9px;font-size:11px;font-weight:500;}
+
+    /* ── SEARCH ── */
+    .search-wrap{position:relative;margin-bottom:14px;}
+    .search-icon{position:absolute;left:13px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:15px;pointer-events:none;}
+    .search-input{padding-left:38px;}
+
+    /* ── NOTE CARDS ── */
+    .note-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px;margin-bottom:10px;cursor:pointer;transition:box-shadow 0.15s;position:relative;}
+    .note-card:active{box-shadow:0 2px 12px rgba(0,0,0,0.08);}
+    .note-title{font-size:15px;font-weight:600;margin-bottom:5px;}
+    .note-preview{font-size:13px;color:var(--muted);line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-bottom:8px;}
+    .note-meta{font-size:11px;color:var(--muted);}
+
+    /* ── TASK CARDS ── */
+    .task-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px;margin-bottom:10px;}
+    .task-title{font-size:14px;font-weight:600;margin-bottom:6px;}
+    .task-meta{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;}
+    .priority-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+    .badge{font-size:11px;font-weight:500;border-radius:8px;padding:2px 8px;}
+    .progress-bar{height:4px;background:var(--border);border-radius:4px;overflow:hidden;margin:6px 0;}
+    .progress-fill{height:100%;background:var(--accent);border-radius:4px;transition:width 0.3s;}
+
+    /* ── KANBAN ── */
+    .kanban-wrap{display:flex;gap:12px;padding:16px;overflow-x:auto;align-items:flex-start;-webkit-overflow-scrolling:touch;min-height:100%;}
+    .kanban-col{min-width:250px;background:var(--surface2);border-radius:var(--radius);padding:12px;flex-shrink:0;}
+    .kanban-col-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;}
+    .kanban-col-title{font-size:13px;font-weight:700;letter-spacing:0.5px;}
+    .kanban-count{background:var(--border);color:var(--muted);border-radius:20px;padding:1px 8px;font-size:11px;}
+    .kanban-add{width:100%;background:none;border:2px dashed var(--border);border-radius:12px;padding:10px;color:var(--muted);font-size:13px;cursor:pointer;font-family:inherit;margin-top:8px;}
+
+    /* ── MODAL / SHEET ── */
+    .overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.4);z-index:100;backdrop-filter:blur(2px);}
+    .overlay.open{display:flex;align-items:flex-end;}
+    .sheet{background:var(--surface);border-radius:24px 24px 0 0;width:100%;max-height:92dvh;overflow-y:auto;padding:0 20px 32px;padding-bottom:calc(32px + var(--safe-bottom));animation:slideUp 0.25s cubic-bezier(0.34,1.56,0.64,1);}
+    @keyframes slideUp{from{transform:translateY(100%);}to{transform:translateY(0);}}
+    .sheet-handle{width:40px;height:4px;background:var(--border);border-radius:4px;margin:12px auto 20px;}
+    .sheet-title{font-family:'Lora',serif;font-size:20px;font-weight:700;margin-bottom:20px;}
+    .form-group{margin-bottom:16px;}
+    .form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+    .sheet-actions{display:flex;gap:10px;margin-top:20px;}
+    .sheet-actions .btn{flex:1;}
+
+    /* ── SUBTASKS ── */
+    .subtask-item{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);}
+    .subtask-check{width:20px;height:20px;border-radius:6px;border:2px solid var(--border);background:none;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;transition:all 0.15s;font-size:12px;}
+    .subtask-check.done{background:var(--accent);border-color:var(--accent);color:white;}
+    .subtask-text{flex:1;font-size:13px;}
+    .subtask-text.done{text-decoration:line-through;color:var(--muted);}
+
+    /* ── PROFILE SHEET ── */
+    .profile-avatar{width:72px;height:72px;border-radius:50%;object-fit:cover;margin:0 auto 12px;display:block;border:3px solid var(--accent);}
+    .profile-name{font-size:18px;font-weight:700;text-align:center;margin-bottom:4px;}
+    .profile-email{font-size:13px;color:var(--muted);text-align:center;margin-bottom:24px;}
+
+    /* ── SETTINGS ── */
+    .settings-row{display:flex;align-items:center;justify-content:space-between;padding:14px 0;border-bottom:1px solid var(--border);}
+    .settings-label{font-size:15px;font-weight:500;}
+    .toggle{width:48px;height:28px;border-radius:14px;background:var(--border);border:none;cursor:pointer;position:relative;transition:background 0.2s;flex-shrink:0;}
+    .toggle.on{background:var(--accent);}
+    .toggle::after{content:'';position:absolute;width:22px;height:22px;border-radius:11px;background:#fff;top:3px;left:3px;transition:transform 0.2s;box-shadow:0 1px 4px rgba(0,0,0,0.2);}
+    .toggle.on::after{transform:translateX(20px);}
+
+    /* ── EMPTY ── */
+    .empty{text-align:center;padding:60px 20px;color:var(--muted);}
+    .empty-icon{font-size:48px;margin-bottom:12px;opacity:0.5;}
+    .empty-text{font-size:15px;font-weight:500;margin-bottom:6px;color:var(--text);}
+    .empty-sub{font-size:13px;}
+
+    /* ── AI BOX ── */
+    .ai-box{background:var(--accent-soft);border:1px solid var(--accent);border-radius:12px;padding:14px;margin-top:12px;}
+    .loading-dots::after{content:'';animation:dots 1.2s infinite;}
+    @keyframes dots{0%,20%{content:'.';}40%{content:'..';}60%,100%{content:'...'}}
+
+    /* ── TOAST ── */
+    .toast{position:fixed;bottom:calc(var(--tab-h) + var(--safe-bottom) + 80px);left:50%;transform:translateX(-50%) translateY(20px);background:var(--text);color:var(--bg);padding:10px 20px;border-radius:20px;font-size:13px;font-weight:500;opacity:0;transition:all 0.3s;z-index:200;white-space:nowrap;}
+    .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+    /* ── LINKED BADGE ── */
+    .linked-badge{display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--accent);background:var(--accent-soft);border-radius:8px;padding:2px 8px;}
+
+    ::-webkit-scrollbar{width:4px;height:4px;}
+    ::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px;}
+
+    @media(min-width:600px){
+      .main{max-width:640px;margin:0 auto;}
+      .tabbar{max-width:640px;margin:0 auto;}
+      .fab{right:calc(50% - 300px);}
+    }
+  </style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ── AUTH SCREEN ── -->
+  <div id="auth-screen">
+    <div class="auth-logo">✦</div>
+    <div class="auth-title">Noteflow</div>
+    <div class="auth-sub">Your notes & tasks,<br/>synced across all your devices.</div>
+    <button class="google-btn" onclick="signInWithGoogle()">
+      <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+        <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
+        <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
+        <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/>
+        <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
+      </svg>
+      Continue with Google
+    </button>
+    <div class="auth-note">Your data is securely stored in the cloud<br/>and synced across all your devices.</div>
+  </div>
+
+  <!-- ── TOP BAR ── -->
+  <div class="topbar">
+    <span class="topbar-logo">✦</span>
+    <span class="topbar-title" id="topbar-title">Dashboard</span>
+    <div style="display:flex;gap:6px;align-items:center;">
+      <span class="sync-dot" id="sync-dot" title="Sync status"></span>
+      <button class="icon-btn" onclick="toggleDark()" id="dark-toggle">🌙</button>
+      <div id="user-avatar-wrap" onclick="openSheet('profile-overlay')"></div>
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <div class="main" id="main-scroll">
+    <!-- DASHBOARD -->
+    <div class="page active padded" id="page-dashboard">
+      <h2 class="page-title" id="dash-greeting">Good morning 👋</h2>
+      <p class="page-sub" id="dash-date"></p>
+      <div class="stats-grid" id="stats-grid"></div>
+      <div class="section-title">📅 Upcoming Tasks</div>
+      <div id="upcoming-tasks"></div>
+      <div class="section-title" style="margin-top:18px">📒 Recent Notes</div>
+      <div id="recent-notes"></div>
+    </div>
+
+    <!-- NOTES -->
+    <div class="page padded" id="page-notes">
+      <div class="search-wrap">
+        <span class="search-icon">🔍</span>
+        <input class="input search-input" id="note-search" placeholder="Search notes…" oninput="renderNotes()"/>
+      </div>
+      <div class="tag-chips" id="note-tag-chips"></div>
+      <div id="notes-list"></div>
+    </div>
+
+    <!-- TASKS -->
+    <div class="page" id="page-tasks">
+      <div style="padding:14px 16px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <div style="display:flex;background:var(--surface2);border-radius:10px;padding:3px;gap:2px;">
+          <button class="btn btn-sm" id="view-kanban" onclick="setTaskView('kanban')" style="background:var(--surface)">Kanban</button>
+          <button class="btn btn-sm" id="view-list" onclick="setTaskView('list')" style="background:transparent">List</button>
+        </div>
+        <select class="input" style="width:auto;padding:7px 12px;font-size:13px;" onchange="state.taskFilter=this.value;renderTasks()">
+          <option value="all">All priorities</option>
+          <option value="high">🔴 High</option>
+          <option value="medium">🟡 Medium</option>
+          <option value="low">🟢 Low</option>
+        </select>
+      </div>
+      <div id="tasks-kanban" class="kanban-wrap"></div>
+      <div id="tasks-list" class="padded" style="display:none"></div>
+    </div>
+
+    <!-- SETTINGS -->
+    <div class="page padded" id="page-settings">
+      <h2 class="page-title">Settings</h2>
+      <p class="page-sub">Preferences & account</p>
+      <div class="card" style="margin-bottom:16px">
+        <div class="section-title" style="margin-bottom:12px">Appearance</div>
+        <div class="settings-row">
+          <div><div class="settings-label">Dark Mode</div></div>
+          <button class="toggle" id="dark-toggle-2" onclick="toggleDark()"></button>
+        </div>
+      </div>
+      <div class="card" style="margin-bottom:16px">
+        <div class="section-title" style="margin-bottom:12px">Your Stats</div>
+        <div class="settings-row"><span class="settings-label">Notes</span><span id="s-notes" style="color:var(--muted)">0</span></div>
+        <div class="settings-row"><span class="settings-label">Tasks</span><span id="s-tasks" style="color:var(--muted)">0</span></div>
+        <div class="settings-row" style="border:none"><span class="settings-label">Completed</span><span id="s-done" style="color:var(--muted)">0</span></div>
+      </div>
+      <div class="card" style="margin-bottom:16px">
+        <div class="section-title" style="margin-bottom:12px">Manage Tags</div>
+        <div id="tags-list" style="margin-bottom:12px"></div>
+        <div style="display:flex;gap:8px">
+          <input class="input" id="new-tag-input" placeholder="New tag…" style="flex:1" onkeydown="if(event.key==='Enter')addTag()"/>
+          <button class="btn btn-ghost btn-sm" onclick="addTag()">Add</button>
+        </div>
+      </div>
+      <div class="card" style="margin-bottom:16px">
+        <div class="section-title" style="margin-bottom:12px">Data</div>
+        <button class="btn btn-ghost btn-full" onclick="exportData()" style="margin-bottom:10px">⬇ Export as JSON</button>
+        <button class="btn btn-danger btn-full" onclick="confirmClearData()">🗑 Delete All My Data</button>
+      </div>
+      <div class="card">
+        <div class="section-title" style="margin-bottom:8px">Install App</div>
+        <p style="font-size:13px;color:var(--muted);line-height:1.6;margin-bottom:12px">Install Noteflow on your device for the full app experience!</p>
+        <div style="font-size:13px;line-height:1.8">
+          <strong>iPhone (Safari):</strong> Share button → "Add to Home Screen"<br/>
+          <strong>Android (Chrome):</strong> ⋮ menu → "Add to Home Screen"<br/>
+          <strong>Windows (Chrome/Edge):</strong> ⊕ icon in address bar
+        </div>
+        <button class="btn btn-primary btn-full" id="install-btn" style="display:none;margin-top:12px" onclick="installPWA()">📲 Install App</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FAB -->
+  <button class="fab" id="fab" onclick="openNewModal()">+</button>
+
+  <!-- TAB BAR -->
+  <div class="tabbar">
+    <button class="tab active" data-tab="dashboard" onclick="switchTab('dashboard')"><span class="tab-icon">⊞</span><span class="tab-label">Dashboard</span></button>
+    <button class="tab" data-tab="notes" onclick="switchTab('notes')"><span class="tab-icon">📝</span><span class="tab-label">Notes</span></button>
+    <button class="tab" data-tab="tasks" onclick="switchTab('tasks')"><span class="tab-icon">✅</span><span class="tab-label">Tasks</span></button>
+    <button class="tab" data-tab="settings" onclick="switchTab('settings')"><span class="tab-icon">⚙️</span><span class="tab-label">Settings</span></button>
+  </div>
+</div>
+
+<!-- NOTE SHEET -->
+<div class="overlay" id="note-overlay" onclick="closeSheet('note-overlay')">
+  <div class="sheet" onclick="event.stopPropagation()">
+    <div class="sheet-handle"></div>
+    <div class="sheet-title" id="note-sheet-title">New Note</div>
+    <input type="hidden" id="note-id"/>
+    <div class="form-group"><label class="input-label">Title</label><input class="input" id="note-title" placeholder="Note title…"/></div>
+    <div class="form-group"><label class="input-label">Content</label><textarea class="input" id="note-content" rows="6" placeholder="Write your note…"></textarea></div>
+    <div class="form-group">
+      <label class="input-label">Tags</label>
+      <div class="tag-chips" id="note-tag-select"></div>
+    </div>
+    <label style="display:flex;align-items:center;gap:10px;font-size:14px;cursor:pointer;margin-bottom:16px">
+      <input type="checkbox" id="note-pinned" style="width:18px;height:18px;accent-color:var(--accent)"/> 📌 Pin this note
+    </label>
+    <div style="background:var(--surface2);border-radius:12px;padding:14px;margin-bottom:16px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <span style="font-size:13px;font-weight:700">✨ AI Summary</span>
+        <button class="btn btn-ghost btn-sm" onclick="generateAISummary()" id="ai-btn">Summarize</button>
+      </div>
+      <div id="ai-summary-box" style="font-size:13px;color:var(--muted)">Write a note then tap Summarize.</div>
+    </div>
+    <div class="sheet-actions">
+      <button class="btn btn-ghost" onclick="closeSheet('note-overlay')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveNote()">Save Note</button>
+    </div>
+  </div>
+</div>
+
+<!-- TASK SHEET -->
+<div class="overlay" id="task-overlay" onclick="closeSheet('task-overlay')">
+  <div class="sheet" onclick="event.stopPropagation()">
+    <div class="sheet-handle"></div>
+    <div class="sheet-title" id="task-sheet-title">New Task</div>
+    <input type="hidden" id="task-id"/>
+    <div class="form-group"><label class="input-label">Title</label><input class="input" id="task-title" placeholder="Task title…"/></div>
+    <div class="form-group"><label class="input-label">Description</label><textarea class="input" id="task-desc" rows="2" placeholder="Optional…" style="min-height:70px"></textarea></div>
+    <div class="form-row">
+      <div class="form-group"><label class="input-label">Priority</label>
+        <select class="input" id="task-priority"><option value="low">🟢 Low</option><option value="medium" selected>🟡 Medium</option><option value="high">🔴 High</option></select>
+      </div>
+      <div class="form-group"><label class="input-label">Status</label>
+        <select class="input" id="task-status"><option value="todo">To Do</option><option value="in-progress">In Progress</option><option value="done">Done</option></select>
+      </div>
+    </div>
+    <div class="form-group"><label class="input-label">Due Date</label><input class="input" type="date" id="task-due"/></div>
+    <div class="form-group"><label class="input-label">Link to Note</label>
+      <select class="input" id="task-linked-note"><option value="">— None —</option></select>
+    </div>
+    <div class="form-group">
+      <label class="input-label">Subtasks</label>
+      <div id="subtask-list"></div>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <input class="input" id="new-subtask" placeholder="Add subtask…" style="flex:1" onkeydown="if(event.key==='Enter')addSubtaskInForm()"/>
+        <button class="btn btn-ghost btn-sm" onclick="addSubtaskInForm()">Add</button>
+      </div>
+    </div>
+    <div class="sheet-actions">
+      <button class="btn btn-ghost" onclick="closeSheet('task-overlay')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveTask()">Save Task</button>
+    </div>
+  </div>
+</div>
+
+<!-- PROFILE SHEET -->
+<div class="overlay" id="profile-overlay" onclick="closeSheet('profile-overlay')">
+  <div class="sheet" onclick="event.stopPropagation()">
+    <div class="sheet-handle"></div>
+    <img id="profile-photo" class="profile-avatar" src="" alt="" style="display:none"/>
+    <div id="profile-initials" class="avatar-placeholder" style="width:72px;height:72px;font-size:24px;margin:0 auto 12px;border-radius:50%;"></div>
+    <div class="profile-name" id="profile-name"></div>
+    <div class="profile-email" id="profile-email"></div>
+    <div style="background:var(--surface2);border-radius:12px;padding:14px;margin-bottom:20px;font-size:13px;color:var(--muted);line-height:1.6">
+      ☁️ Your notes and tasks are synced to your Google account and available on all your devices in real time.
+    </div>
+    <button class="btn btn-danger btn-full" onclick="signOut()">Sign Out</button>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<!-- ── FIREBASE ── -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.10.0/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, signOut as fbSignOut, onAuthStateChanged }
+  from "https://www.gstatic.com/firebasejs/12.10.0/firebase-auth.js";
+import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, query, orderBy }
+  from "https://www.gstatic.com/firebasejs/12.10.0/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBw-fty2xgAz2-wM8f-JZc_55nXP_Og_Yk",
+  authDomain: "noteflow-788e1.firebaseapp.com",
+  projectId: "noteflow-788e1",
+  storageBucket: "noteflow-788e1.firebasestorage.app",
+  messagingSenderId: "774338361459",
+  appId: "1:774338361459:web:258d5b77c4782569b0d206"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+let currentUser = null;
+let unsubNotes = null;
+let unsubTasks = null;
+
+// ── AUTH ──────────────────────────────────────────────────────────────────────
+window.signInWithGoogle = async () => {
+  try {
+    const provider = new GoogleAuthProvider();
+    await signInWithPopup(auth, provider);
+  } catch(e) { showToast('Sign in failed: ' + e.message); }
+};
+
+window.signOut = async () => {
+  if(unsubNotes) unsubNotes();
+  if(unsubTasks) unsubTasks();
+  await fbSignOut(auth);
+  state.notes = []; state.tasks = [];
+  closeSheet('profile-overlay');
+  document.getElementById('auth-screen').style.display = 'flex';
+  showToast('Signed out');
+};
+
+onAuthStateChanged(auth, user => {
+  currentUser = user;
+  if(user) {
+    document.getElementById('auth-screen').style.display = 'none';
+    renderUserAvatar(user);
+    subscribeToData(user.uid);
+    renderDashboard();
+  } else {
+    document.getElementById('auth-screen').style.display = 'flex';
+  }
+});
+
+function renderUserAvatar(user) {
+  const wrap = document.getElementById('user-avatar-wrap');
+  if(user.photoURL) {
+    wrap.innerHTML = `<img class="avatar" src="${user.photoURL}" alt="${user.displayName||''}"/>`;
+  } else {
+    const initials = (user.displayName||user.email||'U').split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
+    wrap.innerHTML = `<div class="avatar-placeholder">${initials}</div>`;
+  }
+  // Profile sheet
+  const photo = document.getElementById('profile-photo');
+  const initEl = document.getElementById('profile-initials');
+  if(user.photoURL) {
+    photo.src = user.photoURL; photo.style.display = 'block'; initEl.style.display = 'none';
+  } else {
+    const initials = (user.displayName||user.email||'U').split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
+    initEl.textContent = initials; initEl.style.display = 'flex'; photo.style.display = 'none';
+  }
+  document.getElementById('profile-name').textContent = user.displayName || 'User';
+  document.getElementById('profile-email').textContent = user.email || '';
+}
+
+// ── FIRESTORE SYNC ────────────────────────────────────────────────────────────
+function setSyncing(v) {
+  const dot = document.getElementById('sync-dot');
+  dot.className = 'sync-dot' + (v ? ' syncing' : '');
+}
+
+function subscribeToData(uid) {
+  if(unsubNotes) unsubNotes();
+  if(unsubTasks) unsubTasks();
+
+  const notesRef = collection(db, 'users', uid, 'notes');
+  unsubNotes = onSnapshot(query(notesRef, orderBy('updatedAt','desc')), snap => {
+    state.notes = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    if(state.tab === 'notes') renderNotes();
+    renderDashboard();
+  }, () => setSyncing(false));
+
+  const tasksRef = collection(db, 'users', uid, 'tasks');
+  unsubTasks = onSnapshot(query(tasksRef, orderBy('createdAt','desc')), snap => {
+    state.tasks = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    if(state.tab === 'tasks') renderTasks();
+    renderDashboard();
+  }, () => setSyncing(false));
+}
+
+async function fsSetNote(note) {
+  if(!currentUser) return;
+  setSyncing(true);
+  try {
+    await setDoc(doc(db, 'users', currentUser.uid, 'notes', note.id), note);
+  } finally { setSyncing(false); }
+}
+async function fsDeleteNote(id) {
+  if(!currentUser) return;
+  setSyncing(true);
+  try { await deleteDoc(doc(db, 'users', currentUser.uid, 'notes', id)); } finally { setSyncing(false); }
+}
+async function fsSetTask(task) {
+  if(!currentUser) return;
+  setSyncing(true);
+  try {
+    await setDoc(doc(db, 'users', currentUser.uid, 'tasks', task.id), task);
+  } finally { setSyncing(false); }
+}
+async function fsDeleteTask(id) {
+  if(!currentUser) return;
+  setSyncing(true);
+  try { await deleteDoc(doc(db, 'users', currentUser.uid, 'tasks', id)); } finally { setSyncing(false); }
+}
+
+// Expose to global scope
+window._fsSetNote = fsSetNote;
+window._fsDeleteNote = fsDeleteNote;
+window._fsSetTask = fsSetTask;
+window._fsDeleteTask = fsDeleteTask;
+</script>
+
+<script>
+// ── STATE ─────────────────────────────────────────────────────────────────────
+const PREFS_KEY = 'noteflow_prefs';
+let state = {
+  notes:[], tasks:[], tags:['work','personal','ideas','urgent'],
+  dark:false, tab:'dashboard', noteTag:'all', taskView:'kanban', taskFilter:'all'
+};
+let editingSubtasks = [];
+let deferredInstall = null;
+
+function loadPrefs() {
+  try { const d = localStorage.getItem(PREFS_KEY); if(d) { const p = JSON.parse(d); state.dark = p.dark||false; state.tags = p.tags||state.tags; } } catch {}
+}
+function savePrefs() {
+  try { localStorage.setItem(PREFS_KEY, JSON.stringify({ dark:state.dark, tags:state.tags })); } catch {}
+}
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+function todayStr() { return new Date().toISOString().slice(0,10); }
+const PRIORITY_COLOR = { low:'#22c997', medium:'#f59e0b', high:'#f04e6a' };
+const STATUS_LABELS = { 'todo':'To Do','in-progress':'In Progress','done':'Done' };
+function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+// ── DARK MODE ─────────────────────────────────────────────────────────────────
+function applyDark() {
+  document.documentElement.classList.toggle('dark', state.dark);
+  document.getElementById('dark-toggle').textContent = state.dark ? '☀️' : '🌙';
+  const t2 = document.getElementById('dark-toggle-2');
+  if(t2) t2.classList.toggle('on', state.dark);
+}
+function toggleDark() { state.dark = !state.dark; applyDark(); savePrefs(); }
+
+// ── TOAST ─────────────────────────────────────────────────────────────────────
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+window.showToast = showToast;
+
+// ── TABS ──────────────────────────────────────────────────────────────────────
+const TAB_TITLES = { dashboard:'Dashboard', notes:'Notes', tasks:'Tasks', settings:'Settings' };
+function switchTab(tab) {
+  state.tab = tab;
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('page-'+tab).classList.add('active');
+  document.querySelector(`.tab[data-tab="${tab}"]`).classList.add('active');
+  document.getElementById('topbar-title').textContent = TAB_TITLES[tab];
+  document.getElementById('fab').style.display = tab === 'settings' ? 'none' : 'flex';
+  document.getElementById('main-scroll').scrollTop = 0;
+  if(tab==='dashboard') renderDashboard();
+  if(tab==='notes') renderNotes();
+  if(tab==='tasks') renderTasks();
+  if(tab==='settings') renderSettings();
+}
+window.switchTab = switchTab;
+
+// ── SHEETS ────────────────────────────────────────────────────────────────────
+function openSheet(id) { document.getElementById(id).classList.add('open'); }
+function closeSheet(id) { document.getElementById(id).classList.remove('open'); }
+window.openSheet = openSheet; window.closeSheet = closeSheet;
+
+function openNewModal() {
+  if(state.tab==='notes') openNoteSheet();
+  else if(state.tab==='tasks') openTaskSheet();
+  else openNoteSheet();
+}
+window.openNewModal = openNewModal;
+
+// ── DASHBOARD ─────────────────────────────────────────────────────────────────
+function renderDashboard() {
+  const h = new Date().getHours();
+  document.getElementById('dash-greeting').textContent = (h<12?'Good morning':h<18?'Good afternoon':'Good evening') + ' 👋';
+  document.getElementById('dash-date').textContent = new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
+  const done = state.tasks.filter(t=>t.status==='done').length;
+  const highPri = state.tasks.filter(t=>t.priority==='high'&&t.status!=='done').length;
+  document.getElementById('stats-grid').innerHTML = [
+    {icon:'📝',label:'Notes',val:state.notes.length,color:'var(--accent)'},
+    {icon:'✅',label:'Total Tasks',val:state.tasks.length,color:'var(--purple)'},
+    {icon:'🎯',label:'Completed',val:done,color:'var(--green)'},
+    {icon:'🔥',label:'High Priority',val:highPri,color:'var(--red)'},
+  ].map(s=>`<div class="stat-card"><div class="stat-icon">${s.icon}</div><div class="stat-val" style="color:${s.color}">${s.val}</div><div class="stat-label">${s.label}</div></div>`).join('');
+  const today = todayStr();
+  const upcoming = state.tasks.filter(t=>t.status!=='done'&&t.due&&t.due>=today).sort((a,b)=>a.due.localeCompare(b.due)).slice(0,4);
+  document.getElementById('upcoming-tasks').innerHTML = upcoming.length
+    ? upcoming.map(t=>`<div class="card card-sm" style="display:flex;gap:10px;align-items:center"><span class="priority-dot" style="background:${PRIORITY_COLOR[t.priority]}"></span><span style="flex:1;font-size:14px;font-weight:500">${esc(t.title)}</span><span style="font-size:12px;color:var(--muted)">${t.due}</span></div>`).join('')
+    : '<div style="color:var(--muted);font-size:13px;padding:8px 0">No upcoming tasks</div>';
+  const recent = [...state.notes].sort((a,b)=>(b.updatedAt||'').localeCompare(a.updatedAt||'')).slice(0,4);
+  document.getElementById('recent-notes').innerHTML = recent.length
+    ? recent.map(n=>`<div class="card card-sm" style="cursor:pointer" onclick="switchTab('notes');setTimeout(()=>openNoteSheet('${n.id}'),100)"><div style="font-size:14px;font-weight:600">${n.isPinned?'📌 ':''}${esc(n.title)}</div><div style="font-size:12px;color:var(--muted);margin-top:3px">${n.updatedAt||''}</div></div>`).join('')
+    : '<div style="color:var(--muted);font-size:13px;padding:8px 0">No notes yet</div>';
+}
+window.renderDashboard = renderDashboard;
+
+// ── NOTES ─────────────────────────────────────────────────────────────────────
+function renderNoteTagChips() {
+  document.getElementById('note-tag-chips').innerHTML = ['all',...state.tags].map(t=>
+    `<button class="tag-chip ${state.noteTag===t?'active':''}" onclick="state.noteTag='${t}';renderNotes()">${t}</button>`).join('');
+}
+function renderNotes() {
+  renderNoteTagChips();
+  const q = (document.getElementById('note-search').value||'').toLowerCase();
+  let notes = state.notes
+    .filter(n=>state.noteTag==='all'||(n.tags||[]).includes(state.noteTag))
+    .filter(n=>!q||n.title.toLowerCase().includes(q)||(n.content||'').toLowerCase().includes(q))
+    .sort((a,b)=>(b.isPinned?1:0)-(a.isPinned?1:0));
+  const el = document.getElementById('notes-list');
+  if(!notes.length){el.innerHTML=`<div class="empty"><div class="empty-icon">📝</div><div class="empty-text">No notes found</div><div class="empty-sub">Tap + to create one</div></div>`;return;}
+  el.innerHTML = notes.map(n=>`
+    <div class="note-card" onclick="openNoteSheet('${n.id}')">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+        <div class="note-title">${n.isPinned?'📌 ':''}${esc(n.title)||'Untitled'}</div>
+        <button onclick="event.stopPropagation();deleteNote('${n.id}')" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:16px;flex-shrink:0">🗑</button>
+      </div>
+      <div class="note-preview">${esc(n.content||'')}</div>
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div style="display:flex;gap:4px;flex-wrap:wrap">${(n.tags||[]).map(t=>`<span class="tag-pill">${t}</span>`).join('')}</div>
+        <span class="note-meta">${n.updatedAt||''}</span>
+      </div>
+    </div>`).join('');
+}
+window.renderNotes = renderNotes;
+
+function openNoteSheet(id) {
+  const note = id ? state.notes.find(n=>n.id===id) : null;
+  document.getElementById('note-sheet-title').textContent = note ? 'Edit Note' : 'New Note';
+  document.getElementById('note-id').value = id||'';
+  document.getElementById('note-title').value = note?.title||'';
+  document.getElementById('note-content').value = note?.content||'';
+  document.getElementById('note-pinned').checked = note?.isPinned||false;
+  document.getElementById('ai-summary-box').textContent = 'Write a note then tap Summarize.';
+  document.getElementById('ai-btn').textContent = 'Summarize';
+  document.getElementById('note-tag-select').innerHTML = state.tags.map(t=>
+    `<button class="tag-chip ${(note?.tags||[]).includes(t)?'active':''}" onclick="this.classList.toggle('active')">${t}</button>`).join('');
+  openSheet('note-overlay');
+  setTimeout(()=>document.getElementById('note-title').focus(),300);
+}
+window.openNoteSheet = openNoteSheet;
+
+async function saveNote() {
+  const title = document.getElementById('note-title').value.trim();
+  if(!title){showToast('Please enter a title');return;}
+  const id = document.getElementById('note-id').value || uid();
+  const tags = [...document.querySelectorAll('#note-tag-select .tag-chip.active')].map(b=>b.textContent);
+  const note = { id, title, content:document.getElementById('note-content').value, tags, isPinned:document.getElementById('note-pinned').checked, updatedAt:todayStr(), createdAt: document.getElementById('note-id').value ? (state.notes.find(n=>n.id===document.getElementById('note-id').value)?.createdAt||todayStr()) : todayStr() };
+  closeSheet('note-overlay');
+  await window._fsSetNote(note);
+  showToast(document.getElementById('note-id').value ? 'Note updated ✓' : 'Note saved ✓');
+}
+window.saveNote = saveNote;
+
+async function deleteNote(id) {
+  if(!confirm('Delete this note?')) return;
+  await window._fsDeleteNote(id);
+  // Also unlink tasks
+  const linked = state.tasks.filter(t=>t.linkedNoteID===id);
+  for(const t of linked) { await window._fsSetTask({...t, linkedNoteID:''}); }
+}
+window.deleteNote = deleteNote;
+
+// ── AI SUMMARY ────────────────────────────────────────────────────────────────
+async function generateAISummary() {
+  const content = document.getElementById('note-content').value.trim();
+  if(!content){showToast('Write some content first');return;}
+  const btn = document.getElementById('ai-btn');
+  const box = document.getElementById('ai-summary-box');
+  btn.disabled=true; btn.textContent='Thinking…';
+  box.innerHTML='<span class="loading-dots">Generating summary</span>';
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:200,messages:[{role:'user',content:`Summarize this note in 2-3 sentences:\n\n${content}`}]})
+    });
+    const data = await res.json();
+    box.textContent = data.content?.map(b=>b.text||'').join('')||'Could not generate summary.';
+  } catch { box.textContent='Could not connect. Check API key.'; }
+  btn.disabled=false; btn.textContent='Summarize';
+}
+window.generateAISummary = generateAISummary;
+
+// ── TASKS ─────────────────────────────────────────────────────────────────────
+function setTaskView(v) {
+  state.taskView=v;
+  document.getElementById('view-kanban').style.background = v==='kanban'?'var(--surface)':'transparent';
+  document.getElementById('view-list').style.background = v==='list'?'var(--surface)':'transparent';
+  document.getElementById('tasks-kanban').style.display = v==='kanban'?'flex':'none';
+  document.getElementById('tasks-list').style.display = v==='list'?'block':'none';
+  renderTasks();
+}
+window.setTaskView = setTaskView;
+
+function renderTasks() {
+  const filter = state.taskFilter;
+  const tasks = filter==='all' ? state.tasks : state.tasks.filter(t=>t.priority===filter);
+  // Kanban
+  document.getElementById('tasks-kanban').innerHTML = ['todo','in-progress','done'].map(col=>{
+    const ct = tasks.filter(t=>t.status===col);
+    return `<div class="kanban-col">
+      <div class="kanban-col-header"><span class="kanban-col-title">${STATUS_LABELS[col].toUpperCase()}</span><span class="kanban-count">${ct.length}</span></div>
+      ${ct.map(t=>renderKanbanCard(t)).join('')}
+      <button class="kanban-add" onclick="openTaskSheet(null,'${col}')">+ Add task</button>
+    </div>`;
+  }).join('');
+  // List
+  const el = document.getElementById('tasks-list');
+  if(!tasks.length){el.innerHTML=`<div class="empty"><div class="empty-icon">✅</div><div class="empty-text">No tasks yet</div><div class="empty-sub">Tap + to create one</div></div>`;return;}
+  el.innerHTML = tasks.map(t=>{
+    const linked = t.linkedNoteID ? state.notes.find(n=>n.id===t.linkedNoteID) : null;
+    const done2=(t.subtasks||[]).filter(s=>s.isDone).length, total=(t.subtasks||[]).length;
+    return `<div class="task-card"><div style="display:flex;gap:8px;align-items:flex-start">
+      <span class="priority-dot" style="background:${PRIORITY_COLOR[t.priority]};margin-top:5px"></span>
+      <div style="flex:1">
+        <div class="task-title">${esc(t.title)}</div>
+        ${t.description?`<div style="font-size:12px;color:var(--muted);margin-bottom:6px">${esc(t.description)}</div>`:''}
+        <div class="task-meta">
+          <span class="badge" style="background:var(--surface2);color:var(--muted)">${STATUS_LABELS[t.status]}</span>
+          ${t.due?`<span style="font-size:12px;color:var(--muted)">📅 ${t.due}</span>`:''}
+          ${linked?`<span class="linked-badge">📝 ${esc(linked.title)}</span>`:''}
+        </div>
+        ${total>0?`<div class="progress-bar"><div class="progress-fill" style="width:${(done2/total*100).toFixed(0)}%"></div></div><div style="font-size:11px;color:var(--muted)">${done2}/${total} subtasks</div>`:''}
+      </div>
+      <div style="display:flex;gap:6px">
+        <button class="btn btn-ghost btn-sm" onclick="openTaskSheet('${t.id}')">Edit</button>
+        <button onclick="deleteTask('${t.id}')" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:16px">🗑</button>
+      </div>
+    </div></div>`;
+  }).join('');
+}
+window.renderTasks = renderTasks;
+
+function renderKanbanCard(t) {
+  const linked = t.linkedNoteID ? state.notes.find(n=>n.id===t.linkedNoteID) : null;
+  const done2=(t.subtasks||[]).filter(s=>s.isDone).length, total=(t.subtasks||[]).length;
+  const other=['todo','in-progress','done'].filter(s=>s!==t.status);
+  return `<div class="task-card" style="margin-bottom:8px">
+    <div style="display:flex;gap:6px;align-items:flex-start;margin-bottom:6px">
+      <span class="priority-dot" style="background:${PRIORITY_COLOR[t.priority]};margin-top:5px"></span>
+      <span class="task-title" style="flex:1">${esc(t.title)}</span>
+    </div>
+    ${t.description?`<div style="font-size:11px;color:var(--muted);margin-bottom:6px;line-height:1.4">${esc(t.description.slice(0,80))}${t.description.length>80?'…':''}</div>`:''}
+    ${t.due?`<div style="font-size:11px;color:var(--muted);margin-bottom:5px">📅 ${t.due}</div>`:''}
+    ${total>0?`<div class="progress-bar"><div class="progress-fill" style="width:${(done2/total*100).toFixed(0)}%"></div></div><div style="font-size:11px;color:var(--muted);margin-bottom:5px">${done2}/${total} done</div>`:''}
+    ${linked?`<div class="linked-badge" style="margin-bottom:6px;display:inline-flex">📝 ${esc(linked.title)}</div>`:''}
+    <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:6px">
+      ${other.map(s=>`<button class="btn btn-ghost btn-sm" style="font-size:10px;padding:4px 8px" onclick="moveTask('${t.id}','${s}')">→ ${STATUS_LABELS[s]}</button>`).join('')}
+      <button class="btn btn-ghost btn-sm" style="font-size:10px;padding:4px 8px" onclick="openTaskSheet('${t.id}')">✏️</button>
+      <button onclick="deleteTask('${t.id}')" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:14px;padding:4px">🗑</button>
+    </div>
+  </div>`;
+}
+
+async function moveTask(id, status) {
+  const t = state.tasks.find(t=>t.id===id);
+  if(t) await window._fsSetTask({...t, status});
+}
+window.moveTask = moveTask;
+
+function openTaskSheet(id, defaultStatus) {
+  const task = id ? state.tasks.find(t=>t.id===id) : null;
+  document.getElementById('task-sheet-title').textContent = task ? 'Edit Task' : 'New Task';
+  document.getElementById('task-id').value = id||'';
+  document.getElementById('task-title').value = task?.title||'';
+  document.getElementById('task-desc').value = task?.description||'';
+  document.getElementById('task-priority').value = task?.priority||'medium';
+  document.getElementById('task-status').value = task?.status||defaultStatus||'todo';
+  document.getElementById('task-due').value = task?.due||'';
+  editingSubtasks = (task?.subtasks||[]).map(s=>({...s}));
+  renderSubtaskList();
+  const sel = document.getElementById('task-linked-note');
+  sel.innerHTML = '<option value="">— None —</option>' + state.notes.map(n=>`<option value="${n.id}">${esc(n.title)}</option>`).join('');
+  sel.value = task?.linkedNoteID||'';
+  openSheet('task-overlay');
+  setTimeout(()=>document.getElementById('task-title').focus(),300);
+}
+window.openTaskSheet = openTaskSheet;
+
+function renderSubtaskList() {
+  document.getElementById('subtask-list').innerHTML = editingSubtasks.map((s,i)=>`
+    <div class="subtask-item">
+      <button class="subtask-check ${s.isDone?'done':''}" onclick="editingSubtasks[${i}].isDone=!editingSubtasks[${i}].isDone;renderSubtaskList()">${s.isDone?'✓':''}</button>
+      <span class="subtask-text ${s.isDone?'done':''}">${esc(s.text)}</span>
+      <button onclick="editingSubtasks.splice(${i},1);renderSubtaskList()" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:16px">✕</button>
+    </div>`).join('');
+}
+window.renderSubtaskList = renderSubtaskList;
+
+function addSubtaskInForm() {
+  const inp = document.getElementById('new-subtask');
+  const text = inp.value.trim(); if(!text) return;
+  editingSubtasks.push({id:uid(),text,isDone:false});
+  renderSubtaskList(); inp.value=''; inp.focus();
+}
+window.addSubtaskInForm = addSubtaskInForm;
+
+async function saveTask() {
+  const title = document.getElementById('task-title').value.trim();
+  if(!title){showToast('Please enter a title');return;}
+  const existingId = document.getElementById('task-id').value;
+  const id = existingId || uid();
+  const existing = existingId ? state.tasks.find(t=>t.id===existingId) : null;
+  const task = { id, title, description:document.getElementById('task-desc').value, priority:document.getElementById('task-priority').value, status:document.getElementById('task-status').value, due:document.getElementById('task-due').value, linkedNoteID:document.getElementById('task-linked-note').value, subtasks:editingSubtasks, createdAt: existing?.createdAt||todayStr() };
+  closeSheet('task-overlay');
+  await window._fsSetTask(task);
+  showToast(existingId ? 'Task updated ✓' : 'Task created ✓');
+}
+window.saveTask = saveTask;
+
+async function deleteTask(id) {
+  if(!confirm('Delete this task?')) return;
+  await window._fsDeleteTask(id);
+}
+window.deleteTask = deleteTask;
+
+// ── SETTINGS ──────────────────────────────────────────────────────────────────
+function renderSettings() {
+  document.getElementById('s-notes').textContent = state.notes.length;
+  document.getElementById('s-tasks').textContent = state.tasks.length;
+  document.getElementById('s-done').textContent = state.tasks.filter(t=>t.status==='done').length;
+  document.getElementById('tags-list').innerHTML = state.tags.map((t,i)=>`
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)">
+      <span style="font-size:14px">${t}</span>
+      <button onclick="removeTag(${i})" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:16px">✕</button>
+    </div>`).join('');
+  document.getElementById('dark-toggle-2').classList.toggle('on', state.dark);
+}
+window.renderSettings = renderSettings;
+
+function addTag() {
+  const inp = document.getElementById('new-tag-input');
+  const tag = inp.value.trim().toLowerCase();
+  if(!tag||state.tags.includes(tag)){showToast('Tag already exists');return;}
+  state.tags.push(tag); inp.value=''; savePrefs(); renderSettings();
+}
+window.addTag = addTag;
+
+function removeTag(i) { state.tags.splice(i,1); savePrefs(); renderSettings(); }
+window.removeTag = removeTag;
+
+function exportData() {
+  const blob = new Blob([JSON.stringify({notes:state.notes,tasks:state.tasks},null,2)],{type:'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = `noteflow-export-${todayStr()}.json`; a.click();
+  showToast('Exported ✓');
+}
+window.exportData = exportData;
+
+async function confirmClearData() {
+  if(!confirm('Delete ALL your notes and tasks from the cloud? This cannot be undone.')) return;
+  for(const n of state.notes) await window._fsDeleteNote(n.id);
+  for(const t of state.tasks) await window._fsDeleteTask(t.id);
+  showToast('All data deleted');
+}
+window.confirmClearData = confirmClearData;
+
+// ── PWA INSTALL ───────────────────────────────────────────────────────────────
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault(); deferredInstall = e;
+  document.getElementById('install-btn').style.display = 'flex';
+});
+function installPWA() { if(deferredInstall){ deferredInstall.prompt(); deferredInstall=null; } }
+window.installPWA = installPWA;
+
+if('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./service-worker.js').catch(()=>{});
+}
+
+// ── INIT ──────────────────────────────────────────────────────────────────────
+loadPrefs();
+applyDark();
+</script>
+</body>
+</html>
